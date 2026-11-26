@@ -1,5 +1,8 @@
-import turtle
 import random
+import turtle
+
+GAME_SECONDS = 30
+PLAYER_STEP = 18
 
 screen = turtle.Screen()
 screen.title("Catch the Star")
@@ -15,38 +18,117 @@ player.speed(0)
 
 star = turtle.Turtle()
 star.shape("circle")
-star.color("yellow")
+star.color("gold")
 star.penup()
 star.speed(0)
-star.goto(random.randint(-250, 250), random.randint(-250, 250))
+
+hud = turtle.Turtle()
+hud.hideturtle()
+hud.color("white")
+hud.penup()
+hud.goto(0, 260)
+
+message = turtle.Turtle()
+message.hideturtle()
+message.color("white")
+message.penup()
 
 score = 0
-score_writer = turtle.Turtle()
-score_writer.hideturtle()
-score_writer.color("white")
-score_writer.penup()
-score_writer.goto(0, 260)
-score_writer.write("Score: 0", align="center", font=("Arial", 18, "bold"))
+time_left = GAME_SECONDS
+game_active = True
+
+
+def update_hud():
+    hud.clear()
+    hud.write(
+        f"Score: {score}   Time: {time_left}",
+        align="center",
+        font=("Arial", 18, "bold"),
+    )
+
+
+def move_star():
+    # Keep the new target away from the player so each catch takes some effort.
+    while True:
+        x = random.randint(-250, 250)
+        y = random.randint(-230, 230)
+        if player.distance(x, y) >= 100:
+            star.goto(x, y)
+            return
+
+
+def move_player(heading):
+    if not game_active:
+        return
+    player.setheading(heading)
+    player.forward(PLAYER_STEP)
+    player.setx(max(-280, min(280, player.xcor())))
+    player.sety(max(-280, min(280, player.ycor())))
 
 
 def move_up():
-    player.setheading(90)
-    player.forward(15)
+    move_player(90)
 
 
 def move_down():
-    player.setheading(270)
-    player.forward(15)
+    move_player(270)
 
 
 def move_left():
-    player.setheading(180)
-    player.forward(15)
+    move_player(180)
 
 
 def move_right():
-    player.setheading(0)
-    player.forward(15)
+    move_player(0)
+
+
+def finish_game():
+    global game_active
+    game_active = False
+    star.hideturtle()
+    message.goto(0, 20)
+    message.write(
+        f"Time's up! Final score: {score}\nPress Space to play again",
+        align="center",
+        font=("Arial", 18, "bold"),
+    )
+
+
+def countdown():
+    global time_left
+    if not game_active:
+        return
+    time_left -= 1
+    update_hud()
+    if time_left <= 0:
+        finish_game()
+    else:
+        screen.ontimer(countdown, 1000)
+
+
+def restart():
+    global score, time_left, game_active
+    if game_active:
+        return
+    score = 0
+    time_left = GAME_SECONDS
+    game_active = True
+    player.goto(0, 0)
+    message.clear()
+    star.showturtle()
+    move_star()
+    update_hud()
+    screen.ontimer(countdown, 1000)
+
+
+def game_loop():
+    global score
+    if game_active and player.distance(star) < 25:
+        score += 1
+        update_hud()
+        move_star()
+    screen.update()
+    screen.ontimer(game_loop, 16)
 
 
 screen.listen()
@@ -54,17 +136,10 @@ screen.onkey(move_up, "Up")
 screen.onkey(move_down, "Down")
 screen.onkey(move_left, "Left")
 screen.onkey(move_right, "Right")
+screen.onkey(restart, "space")
 
-while True:
-    if abs(player.xcor()) > 290:
-        player.setx(max(-290, min(290, player.xcor())))
-    if abs(player.ycor()) > 290:
-        player.sety(max(-290, min(290, player.ycor())))
-
-    if player.distance(star) < 25:
-        score += 1
-        score_writer.clear()
-        score_writer.write(f"Score: {score}", align="center", font=("Arial", 18, "bold"))
-        star.goto(random.randint(-250, 250), random.randint(-250, 250))
-
-    screen.update()
+move_star()
+update_hud()
+screen.ontimer(countdown, 1000)
+game_loop()
+screen.mainloop()
